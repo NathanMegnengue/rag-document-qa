@@ -50,6 +50,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--k", type=int, default=5, help="how many chunks to retrieve")
     parser.add_argument("--out", type=Path, default=HERE / "RESULTS-compare.md")
+    parser.add_argument("--pdf", type=Path, default=HANDBOOK, help="document to index")
+    parser.add_argument("--questions", type=Path, help="questions JSON (default: handbook)")
     args = parser.parse_args(argv)
 
     # hybrid_rerank forces the reranker to be loaded, so the 3 modes can be tested on one service.
@@ -60,8 +62,9 @@ def main(argv: list[str] | None = None) -> int:
         settings,
         reranker=build_reranker(settings),
     )
-    doc_id = service.ingest(str(HANDBOOK), HANDBOOK.name).id
-    questions = [q for q in load_questions() if q["answerable"]]
+    doc_id = service.ingest(str(args.pdf), args.pdf.name).id
+    all_questions = load_questions(args.questions) if args.questions else load_questions()
+    questions = [q for q in all_questions if q["answerable"]]
 
     for mode in RETRIEVAL_MODES:  # warm-up: the first call of a model is always slower
         service.retrieve(doc_id, questions[0]["question"], mode=mode, k=args.k)
@@ -79,6 +82,7 @@ def main(argv: list[str] | None = None) -> int:
         "# Retrieval comparison (no LLM)",
         "",
         f"- Date (UTC): {datetime.now(timezone.utc):%Y-%m-%d %H:%M}",
+        f"- Document: `{args.pdf.name}`",
         f"- {len(questions)} answerable questions, k={args.k}, candidate_k={settings.candidate_k}",
         f"- Embeddings: `{settings.embedding_model}`",
         f"- Reranker: `{settings.reranker_model}`",

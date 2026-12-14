@@ -1,0 +1,246 @@
+[
+  {
+    "id": "p01",
+    "lang": "fr",
+    "question": "Quelles sont les deux grandes sortes de principautés selon Machiavel ?",
+    "answerable": true,
+    "expected_pages": [
+      5
+    ],
+    "expected_regex": [
+      "héréditaires",
+      "nouvelles"
+    ],
+    "evidence": "Les principautés sont ou héréditaires ou nouvelles.",
+    "reference": "Les principautés sont ou héréditaires ou nouvelles."
+  },
+  {
+    "id": "p02",
+    "lang": "fr",
+    "question": "Comment Machiavel définit-il les principautés héréditaires ?",
+    "answerable": true,
+    "expected_pages": [
+      5
+    ],
+    "expected_regex": [
+      "famille"
+    ],
+    "evidence": "Les héréditaires sont celles qui ont été longtemps possédées par la famille de leur prince.",
+    "reference": "Les principautés héréditaires sont celles qui ont été longtemps possédées par la famille de leur prince."
+  },
+  {
+    "id": "p03",
+    "lang": "fr",
+    "question": "Quel exemple Machiavel donne-t-il d'une principauté entièrement nouvelle ?",
+    "answerable": true,
+    "expected_pages": [
+      5
+    ],
+    "expected_regex": [
+      "Milan"
+    ],
+    "evidence": "comme Milan le fut",
+    "reference": "Milan, pour Francesco Sforza, est une principauté entièrement nouvelle."
+  },
+  {
+    "id": "p04",
+    "lang": "fr",
+    "question": "Quel exemple d'État ajouté à un État héréditaire est cité au chapitre I ?",
+    "answerable": true,
+    "expected_pages": [
+      5
+    ],
+    "expected_regex": [
+      "Naples"
+    ],
+    "evidence": "le royaume de Naples à l'égard du roi d'Espagne",
+    "reference": "Le royaume de Naples, pour le roi d'Espagne."
+  },
+  {
+    "id": "p05",
+    "lang": "fr",
+    "question": "Comment acquiert-on les principautés ecclésiastiques ?",
+    "answerable": true,
+    "expected_pages": [
+      48
+    ],
+    "expected_regex": [
+      "fortune",
+      "vertu"
+    ],
+    "evidence": "on les acquiert, ou par la faveur de la fortune, ou par l'ascendant de la vertu",
+    "reference": "On acquiert les principautés ecclésiastiques par la faveur de la fortune ou par l'ascendant de la vertu."
+  },
+  {
+    "id": "p06",
+    "lang": "fr",
+    "question": "Pourquoi les principautés ecclésiastiques sont-elles faciles à conserver ?",
+    "answerable": true,
+    "expected_pages": [
+      48
+    ],
+    "expected_regex": [
+      "religieuses"
+    ],
+    "evidence": "les princes sont soutenus par les anciennes institutions religieuses",
+    "reference": "Parce que leurs princes sont soutenus par les anciennes institutions religieuses."
+  },
+  {
+    "id": "p07",
+    "lang": "fr",
+    "question": "Que se passe-t-il pour celui qui devient prince par la seule faveur de la fortune ?",
+    "answerable": true,
+    "expected_pages": [
+      27
+    ],
+    "expected_regex": [
+      "maintenir"
+    ],
+    "evidence": "le deviennent avec peu de peine ; mais ils en ont beaucoup à se maintenir",
+    "reference": "Ils deviennent princes avec peu de peine, mais ont beaucoup de difficulté à se maintenir."
+  },
+  {
+    "id": "p08",
+    "lang": "fr",
+    "question": "Quels deux exemples Machiavel donne-t-il pour devenir prince par habileté ou par fortune ?",
+    "answerable": true,
+    "expected_pages": [
+      28
+    ],
+    "expected_regex": [
+      "Sforza",
+      "Borgia"
+    ],
+    "evidence": "de Francesco Sforza et de César Borgia",
+    "reference": "Les exemples sont Francesco Sforza et César Borgia."
+  },
+  {
+    "id": "p09",
+    "lang": "fr",
+    "question": "Quand un usurpateur doit-il commettre ses cruautés ?",
+    "answerable": true,
+    "expected_pages": [
+      39
+    ],
+    "expected_regex": [
+      "coup|fois"
+    ],
+    "evidence": "exécuter tout d'un coup toutes les cruautés qu'il doit commettre",
+    "reference": "Il doit exécuter toutes ses cruautés d'un seul coup, pour ne pas avoir à y revenir."
+  },
+  {
+    "id": "p10",
+    "lang": "fr",
+    "question": "Vaut-il mieux être aimé que craint ?",
+    "answerable": true,
+    "expected_pages": [
+      73
+    ],
+    "expected_regex": [
+      "craint"
+    ],
+    "evidence": "il est plus sûr d'être craint que d'être aimé",
+    "reference": "Si l'on ne peut être les deux à la fois, il est plus sûr d'être craint que d'être aimé."
+  },
+  {
+    "id": "p11",
+    "lang": "fr",
+    "question": "Quels animaux le prince doit-il imiter ?",
+    "answerable": true,
+    "expected_pages": [
+      76
+    ],
+    "expected_regex": [
+      "renard",
+      "lion"
+    ],
+    "evidence": "tâchera d'être tout à la fois renard et lion",
+    "reference": "Le prince doit être tout à la fois renard et lion."
+  },
+  {
+    "id": "p12",
+    "lang": "fr",
+    "question": "Que dit Machiavel des troupes mercenaires et auxiliaires ?",
+    "answerable": true,
+    "expected_pages": [
+      52
+    ],
+    "expected_regex": [
+      "inutiles",
+      "dangereu"
+    ],
+    "evidence": "mercenaires et les auxiliaires sont non seulement inutiles, mais même dangereuses",
+    "reference": "Les troupes mercenaires et auxiliaires sont non seulement inutiles, mais même dangereuses."
+  },
+  {
+    "id": "p13",
+    "lang": "fr",
+    "question": "Quelle part de nos actions la fortune gouverne-t-elle selon Machiavel ?",
+    "answerable": true,
+    "expected_pages": [
+      109
+    ],
+    "expected_regex": [
+      "moitié"
+    ],
+    "evidence": "que la fortune dispose de la moitié de nos",
+    "reference": "La fortune dispose de la moitié de nos actions et laisse à peu près l'autre moitié en notre pouvoir."
+  },
+  {
+    "id": "p14",
+    "lang": "fr",
+    "question": "Pourquoi Machiavel dit-il que la fortune est une femme ?",
+    "answerable": true,
+    "expected_pages": [
+      112
+    ],
+    "expected_regex": [
+      "rudesse"
+    ],
+    "evidence": "la fortune est femme : pour la tenir soumise, il faut la traiter avec rudesse",
+    "reference": "Parce que, pour la tenir soumise, il faut la traiter avec rudesse."
+  },
+  {
+    "id": "p15",
+    "lang": "fr",
+    "question": "Par quels moyens une principauté peut-elle être acquise selon le chapitre I ?",
+    "answerable": true,
+    "expected_pages": [
+      5
+    ],
+    "expected_regex": [
+      "armes d'autrui",
+      "fortune",
+      "vertu"
+    ],
+    "evidence": "l'acquisition en a été faite avec les armes d'autrui, ou par celles de l'acquéreur lui-même, ou par la faveur de la fortune, ou par l'ascendant de la vertu",
+    "reference": "Avec les armes d'autrui, avec ses propres armes, par la faveur de la fortune ou par l'ascendant de la vertu."
+  },
+  {
+    "id": "p16",
+    "lang": "fr",
+    "question": "Quelle est la capitale du Japon ?",
+    "answerable": false,
+    "expected_pages": [],
+    "expected_regex": [],
+    "evidence": ""
+  },
+  {
+    "id": "p17",
+    "lang": "fr",
+    "question": "Que dit Machiavel d'Internet et des réseaux sociaux ?",
+    "answerable": false,
+    "expected_pages": [],
+    "expected_regex": [],
+    "evidence": ""
+  },
+  {
+    "id": "p18",
+    "lang": "fr",
+    "question": "Quelle est la recette de la ratatouille ?",
+    "answerable": false,
+    "expected_pages": [],
+    "expected_regex": [],
+    "evidence": ""
+  }
+]

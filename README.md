@@ -211,3 +211,22 @@ context recall 0.96, context precision 0.90, faithfulness 1.00, answer relevancy
 - RAGAS was not run on `hybrid` and `hybrid_rerank`: the judge's free daily token quota ran out.
   `evaluation/ragas_retrieval.py` is resumable (cached) and can finish the job later.
 - The answer-relevancy metric penalises one-word answers, so the prompt asks for a full sentence.
+
+### Second evaluation: a real book (Machiavelli, *Le Prince*, 119 pages, French)
+
+15 answerable questions with verified evidence (`evaluation/prince_questions.json`),
+retrieval only, k=5 (`python -m evaluation.compare --pdf samples_local/le-prince.pdf --questions evaluation/prince_questions.json`).
+
+| Mode | hit@1 | hit@3 | hit@5 | MRR |
+|---|---|---|---|---|
+| dense | 40% | 47% | 67% | 0.477 |
+| hybrid | 60% | 67% | 73% | 0.636 |
+| hybrid_rerank | 60% | 80% | 87% | 0.694 |
+
+- Hybrid search clearly helps on this corpus (it did not on the 8-page handbook).
+- The reranker is the best at the depth the API uses (top_k=3), but is not better on every question.
+- Switching PDF extraction from pypdf (which spelled 16 pages letter by letter and split words)
+  to pypdfium2 + cleaning raised hit@5 from 47/67/73% to 67/73/87% (dense/hybrid/rerank);
+  it also shifted chunk boundaries, so the gain is not attributable to one cause alone.
+- Known failures: two questions about chapter I (means of acquisition, example of a new
+  principality) are missed by all three modes. Only 15 questions: one question = 6.7 points.

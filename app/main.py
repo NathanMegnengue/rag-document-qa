@@ -6,13 +6,16 @@ import logging
 import os
 import secrets
 import tempfile
+import time
 from functools import lru_cache
+from pathlib import Path
 
 from fastapi import Depends, FastAPI, File, Header, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
-from app.config import Settings, get_settings
+from app.config import RETRIEVAL_MODES, Settings, get_settings
 from app.rag import DocumentNotFound, InvalidDocument, RagService, build_service
 
 logging.basicConfig(level=logging.INFO)
@@ -44,6 +47,8 @@ class AnswerOut(BaseModel):
     answer: str
     found: bool  # False when the document does not contain the answer (sources is then empty)
     sources: list[SourceOut]
+    mode: str  # retrieval mode used for this answer
+    latency_ms: int  # retrieval + LLM time
 
 
 class DocumentOut(BaseModel):
@@ -100,6 +105,28 @@ def health() -> dict:
     return {"status": "ok"}
 
 
+_INDEX = Path(__file__).parent / "static" / "index.html"
+
+
+@app.get("/", response_class=HTMLResponse, include_in_schema=False)
+def index() -> str:
+    """The demo web page (a single static HTML file)."""
+    return _INDEX.read_text(encoding="utf-8")
+
+
+@app.get("/config", include_in_schema=False)
+def ui_config(settings: Settings = Depends(get_settings)) -> dict:
+    """What the page needs to know: which retrieval modes can be tried, is a key required."""
+    modes = ["dense", "hybrid"]
+    if settings.retrieval_mode == "hybrid_rerank":  # the reranker is only loaded in that mode
+        modes.append("hybrid_rerank")
+    return {
+        "default_mode": settings.retrieval_mode,
+        "modes": modes,
+        "auth_required": bool(settings.api_key),
+    }
+
+
 @app.post("/documents", response_model=DocumentOut, status_code=201)
 def upload_document(
     file: UploadFile = File(...),
@@ -144,11 +171,22 @@ def list_documents(_: None = Depends(require_api_key), service: RagService = Dep
 def ask(
     doc_id: str,
     body: QuestionIn,
+    mode: str | None = None,
     _: None = Depends(require_api_key),
     service: RagService = Depends(get_service),
+    settings: Settings = Depends(get_settings),
 ):
+    if mode is not None and mode not in RETRIEVAL_MODES:
+        raise HTTPException(status_code=422, detail=f"Unknown mode. Use one of {RETRIEVAL_MODES}.")
+    if mode == "hybrid_rerank" and settings.retrieval_mode != "hybrid_rerank":
+        raise HTTPException(
+            status_code=422,
+            detail="The reranker is not loaded: start with RETRIEVAL_MODE=hybrid_rerank.",
+        )
+    used_mode = mode or settings.retrieval_mode
+    started = time.perf_counter()
     try:
-        result = service.ask(doc_id, body.question)
+        result = service.ask(doc_id, body.question, mode=used_mode)
     except DocumentNotFound as exc:
         raise HTTPException(status_code=404, detail="Unknown document id.") from exc
     except Exception as exc:
@@ -158,6 +196,8 @@ def ask(
         answer=result.answer,
         found=result.found,
         sources=[SourceOut(page=s.page, excerpt=s.excerpt) for s in result.sources],
+        mode=used_mode,
+        latency_ms=round((time.perf_counter() - started) * 1000),
     )
 
 

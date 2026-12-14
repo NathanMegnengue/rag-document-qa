@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RAG Document QA</title>
+<style>
+  :root { --bg:#0f1218; --panel:#171b24; --line:#262c39; --text:#e7eaf0; --muted:#8b93a5;
+          --accent:#6aa8ff; --ok:#3ecf8e; --warn:#f5a524; --bad:#ff6b6b; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text);
+         font:15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { padding:14px 22px; border-bottom:1px solid var(--line); display:flex;
+           align-items:center; gap:14px; flex-wrap:wrap; }
+  header h1 { font-size:17px; margin:0; }
+  header .sub { color:var(--muted); font-size:13px; }
+  .layout { display:grid; grid-template-columns:320px 1fr; min-height:calc(100vh - 57px); }
+  aside { border-right:1px solid var(--line); padding:18px; display:flex; flex-direction:column; gap:14px; }
+  main { padding:18px 22px; display:flex; flex-direction:column; gap:14px; min-width:0; }
+  h2 { font-size:12px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin:0 0 8px; }
+  .drop { border:2px dashed var(--line); border-radius:12px; padding:22px 14px; text-align:center;
+          color:var(--muted); cursor:pointer; transition:.15s; }
+  .drop:hover, .drop.over { border-color:var(--accent); color:var(--text); background:#1a2130; }
+  .doc { display:flex; align-items:center; gap:8px; padding:9px 10px; border:1px solid var(--line);
+         border-radius:10px; cursor:pointer; background:var(--panel); margin-bottom:8px; }
+  .doc.active { border-color:var(--accent); }
+  .doc .name { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .doc .meta { color:var(--muted); font-size:12px; }
+  .doc button { background:none; border:0; color:var(--muted); cursor:pointer; font-size:16px; }
+  .doc button:hover { color:var(--bad); }
+  .seg { display:flex; border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+  .seg button { flex:1; padding:8px 6px; background:var(--panel); color:var(--muted); border:0;
+                cursor:pointer; font-size:13px; }
+  .seg button.on { background:var(--accent); color:#06101f; font-weight:600; }
+  input[type=text], input[type=password] { width:100%; padding:10px 12px; border-radius:10px;
+         border:1px solid var(--line); background:var(--panel); color:var(--text); font:inherit; }
+  .askbar { display:flex; gap:8px; flex-wrap:wrap; }
+  .askbar input { flex:1; min-width:220px; }
+  .btn { padding:10px 16px; border-radius:10px; border:0; background:var(--accent); color:#06101f;
+         font-weight:600; cursor:pointer; }
+  .btn.alt { background:var(--panel); color:var(--text); border:1px solid var(--line); }
+  .btn:disabled { opacity:.5; cursor:wait; }
+  #thread { display:flex; flex-direction:column; gap:14px; }
+  .q { align-self:flex-end; background:#22304a; padding:10px 14px; border-radius:14px 14px 2px 14px; max-width:80%; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:14px 16px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(260px,1fr)); gap:12px; }
+  .answer { font-size:16px; margin-bottom:10px; }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px; }
+  .chip { font-size:12px; padding:2px 9px; border-radius:99px; border:1px solid var(--line); color:var(--muted); }
+  .chip.ok { color:var(--ok); border-color:var(--ok); }
+  .chip.warn { color:var(--warn); border-color:var(--warn); }
+  .chip.mode { color:var(--accent); border-color:var(--accent); }
+  .src { font-size:13px; color:var(--muted); border-left:3px solid var(--line); padding:2px 0 2px 10px; margin-top:6px; }
+  .src b { color:var(--text); }
+  .err { color:var(--bad); }
+  .muted { color:var(--muted); }
+  @media (max-width: 820px) { .layout { grid-template-columns:1fr; } aside { border-right:0; border-bottom:1px solid var(--line); } }
+</style>
+</head>
+<body>
+<header>
+  <h1>RAG Document QA</h1>
+  <span class="sub">Recherche dense, hybride (BM25 + FAISS) et reranking — réponses sourcées</span>
+</header>
+<div class="layout">
+  <aside>
+    <div>
+      <h2>1 · Document</h2>
+      <div class="drop" id="drop">Glisse un PDF ici<br><small>ou clique pour choisir</small></div>
+      <input type="file" id="file" accept="application/pdf" hidden>
+      <div id="status" class="muted" style="margin-top:8px;font-size:13px"></div>
+    </div>
+    <div>
+      <h2>Documents indexés</h2>
+      <div id="docs"><span class="muted">Aucun</span></div>
+    </div>
+    <div>
+      <h2>2 · Mode de recherche</h2>
+      <div class="seg" id="modes"></div>
+    </div>
+    <div id="keybox" hidden>
+      <h2>Clé API</h2>
+      <input type="password" id="key" placeholder="X-API-Key">
+    </div>
+  </aside>
+  <main>
+    <div id="thread"><span class="muted">Charge un PDF, puis pose une question.</span></div>
+    <div class="askbar">
+      <input type="text" id="question" placeholder="Pose une question sur le document…">
+      <button class="btn" id="ask">Demander</button>
+      <button class="btn alt" id="compare" title="Même question avec tous les modes">Comparer les modes</button>
+    </div>
+  </main>
+</div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const state = { docId: null, mode: null, modes: [], busy: false };
+
+function el(tag, cls, text) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text !== undefined) n.textContent = text;   // textContent: never interpret the text as HTML
+  return n;
+}
+
+async function api(path, opts = {}) {
+  const headers = Object.assign({}, opts.headers || {});
+  const key = $("#key").value.trim();
+  if (key) headers["X-API-Key"] = key;
+  const res = await fetch(path, Object.assign({}, opts, { headers }));
+  if (!res.ok) {
+    let detail = res.statusText;
+    try {
+      const j = await res.json();
+      detail = typeof j.detail === "string" ? j.detail : JSON.stringify(j.detail);
+    } catch (e) { /* not JSON */ }
+    throw new Error(res.status + " — " + detail);
+  }
+  return res.status === 204 ? null : res.json();
+}
+
+function setBusy(b) {
+  state.busy = b;
+  $("#ask").disabled = b;
+  $("#compare").disabled = b;
+}
+
+// ---- modes ----
+function renderModes() {
+  const box = $("#modes");
+  box.replaceChildren();
+  state.modes.forEach((m) => {
+    const b = el("button", m === state.mode ? "on" : "", m);
+    b.onclick = () => { state.mode = m; renderModes(); };
+    box.appendChild(b);
+  });
+}
+
+// ---- documents ----
+async function loadDocs() {
+  const docs = await api("/documents");
+  const box = $("#docs");
+  box.replaceChildren();
+  if (!docs.length) box.appendChild(el("span", "muted", "Aucun"));
+  docs.forEach((d) => {
+    const row = el("div", "doc" + (d.id === state.docId ? " active" : ""));
+    const info = el("div", "name", d.filename);
+    info.appendChild(el("div", "meta", d.pages + " pages · " + d.chunks + " chunks"));
+    const del = el("button", "", "✕");
+    del.title = "Supprimer";
+    del.onclick = async (e) => {
+      e.stopPropagation();
+      await api("/documents/" + d.id, { method: "DELETE" });
+      if (state.docId === d.id) state.docId = null;
+      loadDocs();
+    };
+    row.onclick = () => { state.docId = d.id; loadDocs(); };
+    row.append(info, del);
+    box.appendChild(row);
+  });
+}
+
+async function upload(file) {
+  if (!file) return;
+  $("#status").textContent = "Indexation de " + file.name + "…";
+  const fd = new FormData();
+  fd.append("file", file);
+  try {
+    const d = await api("/documents", { method: "POST", body: fd });
+    state.docId = d.id;
+    $("#status").textContent = "✓ " + d.filename + " : " + d.pages + " pages, " + d.chunks + " chunks";
+    await loadDocs();
+  } catch (e) {
+    $("#status").textContent = "";
+    $("#status").appendChild(el("span", "err", e.message));
+  }
+}
+
+// ---- answers ----
+function answerCard(data) {
+  const card = el("div", "card");
+  const chips = el("div", "chips");
+  chips.appendChild(el("span", "chip mode", data.mode));
+  chips.appendChild(el("span", "chip", data.latency_ms + " ms"));
+  chips.appendChild(el("span", "chip " + (data.found ? "ok" : "warn"),
+                       data.found ? "trouvé" : "non trouvé dans le document"));
+  card.appendChild(chips);
+  card.appendChild(el("div", "answer", data.answer));
+  data.sources.forEach((s) => {
+    const src = el("div", "src");
+    src.appendChild(el("b", "", "page " + s.page + " — "));
+    src.appendChild(document.createTextNode(s.excerpt));
+    card.appendChild(src);
+  });
+  return card;
+}
+
+async function askMode(question, mode) {
+  return api("/documents/" + state.docId + "/ask?mode=" + encodeURIComponent(mode), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ question }),
+  });
+}
+
+function startTurn(question) {
+  const thread = $("#thread");
+  if (!thread.querySelector(".q")) thread.replaceChildren();
+  thread.appendChild(el("div", "q", question));
+  const slot = el("div", "muted", "Recherche en cours…");
+  thread.appendChild(slot);
+  slot.scrollIntoView({ behavior: "smooth", block: "end" });
+  return slot;
+}
+
+async function run(compare) {
+  const question = $("#question").value.trim();
+  if (!question || state.busy) return;
+  if (!state.docId) { alert("Charge ou sélectionne d'abord un document."); return; }
+  setBusy(true);
+  const slot = startTurn(question);
+  $("#question").value = "";
+  try {
+    if (compare) {
+      const grid = el("div", "grid");
+      for (const m of state.modes) {           // one after the other: friendlier to the LLM rate limit
+        slot.textContent = "Mode " + m + "…";
+        try { grid.appendChild(answerCard(await askMode(question, m))); }
+        catch (e) { grid.appendChild(el("div", "card err", m + " : " + e.message)); }
+      }
+      slot.replaceWith(grid);
+    } else {
+      slot.replaceWith(answerCard(await askMode(question, state.mode)));
+    }
+  } catch (e) {
+    slot.replaceWith(el("div", "card err", e.message));
+  } finally {
+    setBusy(false);
+  }
+}
+
+// ---- wiring ----
+$("#drop").onclick = () => $("#file").click();
+$("#file").onchange = (e) => upload(e.target.files[0]);
+["dragover", "dragenter"].forEach((t) => $("#drop").addEventListener(t, (e) => {
+  e.preventDefault(); $("#drop").classList.add("over"); }));
+["dragleave", "drop"].forEach((t) => $("#drop").addEventListener(t, (e) => {
+  e.preventDefault(); $("#drop").classList.remove("over"); }));
+$("#drop").addEventListener("drop", (e) => upload(e.dataTransfer.files[0]));
+$("#ask").onclick = () => run(false);
+$("#compare").onclick = () => run(true);
+$("#question").addEventListener("keydown", (e) => { if (e.key === "Enter") run(false); });
+
+(async function init() {
+  const cfg = await fetch("/config").then((r) => r.json());
+  state.modes = cfg.modes;
+  state.mode = cfg.default_mode;
+  $("#keybox").hidden = !cfg.auth_required;
+  renderModes();
+  try { await loadDocs(); } catch (e) { /* needs the key first */ }
+})();
+</script>
+</body>
+</html>

@@ -18,12 +18,12 @@ from collections import OrderedDict
 from collections.abc import Callable
 from dataclasses import dataclass
 
+import pypdfium2 as pdfium
 from langchain_community.vectorstores import FAISS
 from langchain_core.documents import Document
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_text_splitters import RecursiveCharacterTextSplitter
-from pypdf import PdfReader
 from rank_bm25 import BM25Okapi
 
 from app.config import RETRIEVAL_MODES, Settings
@@ -120,6 +120,26 @@ def parse_model_output(raw: str, n_passages: int) -> ParsedOutput:
     return ParsedOutput(found=True, text=text, used=used)
 
 
+# ---------- PDF text extraction ----------
+_PDFIUM_LOCK = threading.Lock()  # pdfium is not thread-safe and uploads run in a thread pool
+
+
+def clean_text(text: str) -> str:
+    """Rejoin words split at line ends (pdfium marks them U+FFFE) and collapse whitespace."""
+    return " ".join(text.replace("\ufffe", "").split())
+
+
+def extract_pages(pdf_path: str) -> list[str]:
+    """Clean text of every page. pdfium reads justified text correctly, where pypdf spelled
+    some pages letter by letter and split words ("action s", "i l")."""
+    with _PDFIUM_LOCK:
+        pdf = pdfium.PdfDocument(pdf_path)
+        try:
+            return [clean_text(pdf[i].get_textpage().get_text_range()) for i in range(len(pdf))]
+        finally:
+            pdf.close()
+
+
 # ---------- lexical search + fusion helpers ----------
 def tokenize(text: str) -> list[str]:
     """Lowercase, remove accents, split into words: "Télétravail 3J" -> ["teletravail", "3j"]."""
@@ -168,12 +188,11 @@ class RagService:
 
     def ingest(self, pdf_path: str, filename: str) -> DocumentInfo:
         try:
-            reader = PdfReader(pdf_path)
             pages = [
-                Document(page_content=page.extract_text() or "", metadata={"page": i})
-                for i, page in enumerate(reader.pages)
+                Document(page_content=text, metadata={"page": i})
+                for i, text in enumerate(extract_pages(pdf_path))
             ]
-        except Exception as exc:  # pypdf raises many different error types on bad files
+        except Exception as exc:  # the PDF library raises many different error types
             raise InvalidDocument("This file could not be read as a PDF.") from exc
 
         chunks = [c for c in self._splitter.split_documents(pages) if c.page_content.strip()]
