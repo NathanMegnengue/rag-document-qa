@@ -10,7 +10,8 @@
     "expected_regex": [
       "Lyon"
     ],
-    "evidence": "headquarters are in Lyon"
+    "evidence": "headquarters are in Lyon",
+    "reference": "Bluefern Robotics is headquartered in Lyon."
   },
   {
     "id": "q02",
@@ -23,7 +24,8 @@
     "expected_regex": [
       "\\b240\\b"
     ],
-    "evidence": "employs 240 people"
+    "evidence": "employs 240 people",
+    "reference": "L'entreprise compte 240 employés."
   },
   {
     "id": "q03",
@@ -37,7 +39,8 @@
       "\\b10\\b",
       "\\b16\\b"
     ],
-    "evidence": "from 10:00 to 16:00"
+    "evidence": "from 10:00 to 16:00",
+    "reference": "The core working hours are from 10:00 to 16:00."
   },
   {
     "id": "q04",
@@ -50,7 +53,8 @@
     "expected_regex": [
       "\\b(3|three|trois)\\b"
     ],
-    "evidence": "up to 3 days per week"
+    "evidence": "up to 3 days per week",
+    "reference": "Le télétravail est autorisé jusqu'à 3 jours par semaine après la période d'essai."
   },
   {
     "id": "q05",
@@ -64,7 +68,8 @@
       "July|juillet",
       "\\b15\\b"
     ],
-    "evidence": "In July and August, Fridays end earlier"
+    "evidence": "In July and August, Fridays end earlier",
+    "reference": "Fridays end earlier in July and August, when the working day finishes at 15:00."
   },
   {
     "id": "q06",
@@ -77,7 +82,8 @@
     "expected_regex": [
       "\\b27\\b"
     ],
-    "evidence": "27 days of paid annual leave"
+    "evidence": "27 days of paid annual leave",
+    "reference": "Employees receive 27 days of paid annual leave per year."
   },
   {
     "id": "q07",
@@ -90,7 +96,8 @@
     "expected_regex": [
       "\\b(5|five|cinq)\\b"
     ],
-    "evidence": "After 5 years of service"
+    "evidence": "After 5 years of service",
+    "reference": "Après 5 ans d'ancienneté, 5 jours de congé supplémentaires s'ajoutent."
   },
   {
     "id": "q08",
@@ -103,7 +110,8 @@
     "expected_regex": [
       "\\b(3|three)\\b"
     ],
-    "evidence": "after 3 consecutive days"
+    "evidence": "after 3 consecutive days",
+    "reference": "A medical certificate is required after 3 consecutive days of absence."
   },
   {
     "id": "q09",
@@ -116,7 +124,8 @@
     "expected_regex": [
       "\\b140\\b"
     ],
-    "evidence": "140 euros per night in Europe"
+    "evidence": "140 euros per night in Europe",
+    "reference": "Les nuits d'hôtel en Europe sont remboursées jusqu'à 140 euros."
   },
   {
     "id": "q10",
@@ -129,7 +138,8 @@
     "expected_regex": [
       "\\b18\\b"
     ],
-    "evidence": "meal allowance is 18 euros"
+    "evidence": "meal allowance is 18 euros",
+    "reference": "The daily meal allowance on business trips is 18 euros."
   },
   {
     "id": "q11",
@@ -142,7 +152,8 @@
     "expected_regex": [
       "\\b30\\b"
     ],
-    "evidence": "within 30 days after the trip"
+    "evidence": "within 30 days after the trip",
+    "reference": "Expense reports must be submitted within 30 days after the trip."
   },
   {
     "id": "q12",
@@ -155,7 +166,8 @@
     "expected_regex": [
       "\\b14\\b"
     ],
-    "evidence": "at least 14 characters"
+    "evidence": "at least 14 characters",
+    "reference": "Un mot de passe doit contenir au moins 14 caractères."
   },
   {
     "id": "q13",
@@ -169,7 +181,8 @@
       "security@bluefern\\.example",
       "\\b(1|one)\\b"
     ],
-    "evidence": "within 1 hour to security@bluefern.example"
+    "evidence": "within 1 hour to security@bluefern.example",
+    "reference": "A phishing email must be reported within 1 hour to security@bluefern.example."
   },
   {
     "id": "q14",
@@ -182,7 +195,8 @@
     "expected_regex": [
       "1[,.   ]?500"
     ],
-    "evidence": "learning budget of 1,500 euros"
+    "evidence": "learning budget of 1,500 euros",
+    "reference": "The annual learning budget is 1,500 euros per employee."
   },
   {
     "id": "q15",
@@ -195,7 +209,8 @@
     "expected_regex": [
       "\\b(6|six)\\b"
     ],
-    "evidence": "mentorship programme lasts 6 months"
+    "evidence": "mentorship programme lasts 6 months",
+    "reference": "Le programme de mentorat dure 6 mois."
   },
   {
     "id": "q16",
@@ -208,7 +223,8 @@
     "expected_regex": [
       "\\b50\\b"
     ],
-    "evidence": "Gifts worth more than 50 euros"
+    "evidence": "Gifts worth more than 50 euros",
+    "reference": "Gifts worth more than 50 euros must be declared."
   },
   {
     "id": "q17",
@@ -221,7 +237,8 @@
     "expected_regex": [
       "\\b(2|two|deux)\\b"
     ],
-    "evidence": "notice period for engineers is 2 months"
+    "evidence": "notice period for engineers is 2 months",
+    "reference": "Le préavis d'un ingénieur est de 2 mois après la période d'essai."
   },
   {
     "id": "q18",
@@ -258,5 +275,117 @@
     "expected_pages": [],
     "expected_regex": [],
     "evidence": ""
+  },
+  {
+    "id": "q22",
+    "lang": "fr",
+    "question": "Quelle est l'adresse e-mail de la ligne d'éthique ?",
+    "answerable": true,
+    "expected_pages": [
+      7
+    ],
+    "expected_regex": [
+      "ethics@bluefern\\.example"
+    ],
+    "evidence": "ethics@bluefern.example",
+    "reference": "L'adresse de la ligne d'éthique est ethics@bluefern.example."
+  },
+  {
+    "id": "q23",
+    "lang": "en",
+    "question": "What is the phone number of the ethics line?",
+    "answerable": true,
+    "expected_pages": [
+      7
+    ],
+    "expected_regex": [
+      "0800\\s*555\\s*0142"
+    ],
+    "evidence": "0800 555 0142",
+    "reference": "The ethics line phone number is 0800 555 0142."
+  },
+  {
+    "id": "q24",
+    "lang": "fr",
+    "question": "Combien de semaines de congé parental le second parent obtient-il ?",
+    "answerable": true,
+    "expected_pages": [
+      3
+    ],
+    "expected_regex": [
+      "\\b16\\b"
+    ],
+    "evidence": "16 weeks of parental leave",
+    "reference": "Le second parent a droit à 16 semaines de congé parental."
+  },
+  {
+    "id": "q25",
+    "lang": "en",
+    "question": "How many hours per week are reserved for Friday Labs?",
+    "answerable": true,
+    "expected_pages": [
+      6
+    ],
+    "expected_regex": [
+      "\\b(2|two)\\b"
+    ],
+    "evidence": "2 hours are reserved for Friday Labs",
+    "reference": "2 hours per week are reserved for Friday Labs."
+  },
+  {
+    "id": "q26",
+    "lang": "fr",
+    "question": "Quel est le plafond d'hôtel par nuit hors d'Europe ?",
+    "answerable": true,
+    "expected_pages": [
+      4
+    ],
+    "expected_regex": [
+      "\\b190\\b"
+    ],
+    "evidence": "190 euros per night elsewhere",
+    "reference": "Hors d'Europe, l'hôtel est remboursé jusqu'à 190 euros par nuit."
+  },
+  {
+    "id": "q27",
+    "lang": "en",
+    "question": "Within how many days must a conflict of interest be declared?",
+    "answerable": true,
+    "expected_pages": [
+      7
+    ],
+    "expected_regex": [
+      "\\b(10|ten)\\b"
+    ],
+    "evidence": "within 10 days",
+    "reference": "A conflict of interest must be declared to HR within 10 days."
+  },
+  {
+    "id": "q28",
+    "lang": "fr",
+    "question": "Sous combien de jours ouvrés faut-il rendre son ordinateur en partant ?",
+    "answerable": true,
+    "expected_pages": [
+      8
+    ],
+    "expected_regex": [
+      "\\b(5|cinq)\\b"
+    ],
+    "evidence": "within 5 working days",
+    "reference": "L'ordinateur doit être rendu sous 5 jours ouvrés après le dernier jour de travail."
+  },
+  {
+    "id": "q29",
+    "lang": "en",
+    "question": "How many days of unused leave can be carried over?",
+    "answerable": true,
+    "expected_pages": [
+      3
+    ],
+    "expected_regex": [
+      "\\b(5|five)\\b"
+    ],
+    "evidence": "up to a maximum of 5 days",
+    "reference": "Up to a maximum of 5 days of unused leave can be carried over."
   }
 ]

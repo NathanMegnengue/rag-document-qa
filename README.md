@@ -175,3 +175,39 @@ Measured on the 21 questions (17 answerable) with `openai/gpt-oss-120b`, chunks 
 
 Didier Nathan Megnengue Akono, AI Engineer.
 [LinkedIn](https://linkedin.com/in/NathanMegnengue) · [GitHub](https://github.com/NathanMegnengue)
+
+## Results (handbook, 25 answerable + 4 unanswerable questions)
+
+**Retrieval: is the right chunk found, and at which rank?** (`python -m evaluation.compare`)
+
+| Mode | hit@1 (k=5) | hit@1 (k=1) | MRR (k=5) | Latency / question |
+|---|---|---|---|---|
+| dense | 88% | 88% | 0.900 | ~50 ms |
+| hybrid | 88% | 88% | 0.900 | ~40 ms |
+| hybrid_rerank (`mmarco-mMiniLMv2`) | **100%** | **100%** | **1.000** | ~0.9 s |
+| hybrid_rerank (`bge-reranker-v2-m3`) | 100% | 100% | 1.000 | ~11 s |
+
+The reranker recovers the chunks that dense search misses (e.g. "Combien d'employés...",
+"How long do employees have to submit an expense report?"). The lighter reranker gives the same
+score as the larger one at ~13x lower latency, so it is the default.
+
+**End-to-end answers** (`python -m evaluation.run`, regex-checked facts)
+
+| Mode | Answer accuracy | False refusals | Correct refusals |
+|---|---|---|---|
+| dense | 92% | 8% | 100% |
+| hybrid | 92% | 8% | 100% |
+| hybrid_rerank | 100% | 0% | 100% |
+
+**RAGAS, dense mode** (judge `qwen/qwen3.8-27b`, generator `openai/gpt-oss-120b`):
+context recall 0.96, context precision 0.90, faithfulness 1.00, answer relevancy 0.83
+(2 of 100 judge calls timed out and are excluded from the means).
+
+### Limits
+
+- Small test set (one fictional 8-page document): read these numbers as indicative, not as a
+  benchmark. Hybrid search brought no measurable gain here; the questions are often in French
+  while the document is in English, which leaves BM25 few shared words to exploit.
+- RAGAS was not run on `hybrid` and `hybrid_rerank`: the judge's free daily token quota ran out.
+  `evaluation/ragas_retrieval.py` is resumable (cached) and can finish the job later.
+- The answer-relevancy metric penalises one-word answers, so the prompt asks for a full sentence.

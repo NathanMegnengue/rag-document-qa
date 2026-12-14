@@ -1,0 +1,3 @@
+# Évaluation RAGAS (pas nécessaire pour faire tourner l'API)
+-r requirements.txt
+ragas

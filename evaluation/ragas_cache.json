@@ -1,0 +1,142 @@
+{
+ "4d3007f7a99174186b7d56cc95d9f7c31469c4185c82e610d9648f34bcce290f": {
+  "context_recall": 1.0,
+  "llm_context_precision_with_reference": 0.9999999999
+ },
+ "ef5f108eac70c5fdaa8a853593b94187001222cef9fed2c74e8c057ce9df0193": {
+  "context_recall": 0.0,
+  "llm_context_precision_with_reference": 0.0
+ },
+ "89a2feb4b9b05ebcb8c81963cc5df9f8870075fee95e9869039335bd73826fe0": {
+  "context_recall": 1.0,
+  "llm_context_precision_with_reference": 0.9999999999
+ },
+ "fa0b709f1f25edff8fa64144b2bbcb122c39516232f110c1d08d4a82ed0aa10d": {
+  "context_recall": 1.0,
+  "llm_context_precision_with_reference": 0.9999999999
+ },
+ "1f3b13cf44d5c0d84f0fa0d5e3f4165a17a7747ef37e84058f68d8a63b7394ae": {
+  "context_recall": 1.0,
+  "llm_context_precision_with_reference": 0.9999999999
+ },
+ "901a8198b6e36c4291f3293372bfdd16134fcd85d86607cdabc0db130b4d9dbe": {
+  "context_recall": 1.0,
+  "llm_context_precision_with_reference": 0.9999999999
+ },
+ "f9a398fb5bc28a8dd2cf4897edb050619dc363a939b021c3047f1cbe8c434f34": {
+  "context_recall": 1.0,
+  "llm_context_precision_with_reference": 0.9999999999
+ },
+ "6d4f734a0366851b7166acc5be6e270f6f41f6d36026c99c03a4ad8b7e223ff0": {
+  "context_recall": 1.0,
+  "llm_context_precision_with_reference": 0.9999999999
+ },
+ "2329b4232fd587aa08c87d399a3d482df15d56b18ef2360412ca8c51798ab4ad": {
+  "context_recall": 1.0,
+  "llm_context_precision_with_reference": 0.9999999999
+ },
+ "8eb79506ac5abd95529ea48d6c7ab2c4bd91f4c93d110457770ccc59df35e4bf": {
+  "context_recall": 1.0,
+  "llm_context_precision_with_reference": 0.9999999999
+ },
+ "205bb917a1192911316ea2930436f45eb0d515ca0cb964ffe9654e9d5bef503b": {
+  "llm_context_precision_with_reference": 0.0
+ },
+ "3f55f040ecd04d29309cf8a223674f37440919cdc512c651cc34d1a44c2f3dda": {
+  "context_recall": 1.0,
+  "llm_context_precision_with_reference": 0.9999999999
+ },
+ "f2ff98c998f216c0eaf9e2d9858db734b3f896704ed3240433af924c60e9fe8e": {
+  "context_recall": 1.0,
+  "llm_context_precision_with_reference": 0.9999999999
+ },
+ "ead7aa434dc6505ced8d723087f9d12ec5ad725141d82e1ea50d39d9049115b0": {
+  "context_recall": 1.0,
+  "llm_context_precision_with_reference": 0.9999999999
+ },
+ "93f7a76296bc4f801cb765588de136c07738f68b53b636bf4c4aaa970544279c": {
+  "context_recall": 1.0,
+  "llm_context_precision_with_reference": 0.9999999999
+ },
+ "e7f8f8f9c6f72f455d79ddffc36567b255050dea789442780f8a2207d3b8b438": {
+  "context_recall": 1.0,
+  "llm_context_precision_with_reference": 0.9999999999
+ },
+ "e0c19fed6a7072cde660d10fc7834767912e6d967531b92dfbb953f56a656dd3": {
+  "llm_context_precision_with_reference": 0.9999999999,
+  "context_recall": 1.0
+ },
+ "9bfa63ef41c677517b7aeb036c935e94ca68ea88374708fb0817967f006fad96": {
+  "context_recall": 1.0,
+  "llm_context_precision_with_reference": 0.9999999999
+ },
+ "d3637033da9868fa643c59967493840ae068ae39698b85172705ecfb6e7c1bc0": {
+  "context_recall": 1.0,
+  "llm_context_precision_with_reference": 0.9999999999
+ },
+ "cb8304cc0315d3be0e1e068e5f9031d2d929524bf9d4e2627597ba7042a2c313": {
+  "context_recall": 1.0,
+  "llm_context_precision_with_reference": 0.9999999999
+ },
+ "4a026210b2f5cb7f7fa98f3f93a18f3bc9516d239e1aa43b123282d1c65bc79c": {
+  "context_recall": 1.0,
+  "llm_context_precision_with_reference": 0.49999999995
+ },
+ "46f6dc38c7e983de90f69fa85469b1daae40f47824cc62426487115011603522": {
+  "context_recall": 1.0,
+  "llm_context_precision_with_reference": 0.9999999999
+ },
+ "d6883bb8d5156fd544966e2245beda3f5720721db9ae05fe881aec1baf1a833c": {
+  "context_recall": 1.0,
+  "llm_context_precision_with_reference": 0.9999999999
+ },
+ "80308225751f89f6d993bdc51792ab93bed812386dd7e6d9582225a38fbdb170": {
+  "context_recall": 1.0,
+  "llm_context_precision_with_reference": 0.9999999999
+ },
+ "d04a670645846177a7495a4ecc92e7afce52532d3b0532571fd686b62bcc0688": {
+  "context_recall": 1.0,
+  "llm_context_precision_with_reference": 0.9999999999
+ },
+ "efa1897c439588caa9f9aa1038e78774d764ec393a51d983b9974530a79b08b7": {
+  "context_recall": 1.0,
+  "llm_context_precision_with_reference": 0.9999999999
+ },
+ "f1c018643fedfaaee4a071645b36ff307752c129450f600851ee62c04e5f5f6f": {
+  "context_recall": 1.0,
+  "llm_context_precision_with_reference": 0.9999999999
+ },
+ "93d741bba35529c62eb93bd8dc1efb9543a8f13442aef004c0ce7b5ec67e50f6": {
+  "context_recall": 1.0,
+  "llm_context_precision_with_reference": 0.9999999999
+ },
+ "f9dbee280101ad26709c5c7e66819b98f5b7b5d23b1d0eb6c7a7e1de3893901b": {
+  "context_recall": 1.0,
+  "llm_context_precision_with_reference": 0.9999999999
+ },
+ "f416f88d77f2b7255a537e05db0c19f3c230120f54bf160194cb7e01b539c961": {
+  "context_recall": 1.0,
+  "llm_context_precision_with_reference": 0.9999999999
+ },
+ "3f43626c7de33a17d8f9ca9794cdaacd3a09d243b1eb1a04fb9b4a72d5435664": {
+  "context_recall": 0.0,
+  "llm_context_precision_with_reference": 0.0
+ },
+ "91ed4f2670344615ea0cec99b0a94fcc31bccbdf49e1565ac1871164d4dc9f99": {
+  "context_recall": 1.0,
+  "llm_context_precision_with_reference": 0.9999999999
+ },
+ "58b4cfe8ea1dcfa747cd0ee353cdee232d9bf6bc2f325ed37e5f1a88b8043d4b": {
+  "context_recall": 1.0,
+  "llm_context_precision_with_reference": 0.9999999999
+ },
+ "24868afdd021ce5d34435075d6175db642bc6dd0ac98ace37dbb746e0d5c1d0b": {
+  "context_recall": 1.0,
+  "llm_context_precision_with_reference": 0.9999999999
+ },
+ "e83d0985c12f76ad559628299351612b36c74f8c062659cc638645d1afc4866b": {
+  "llm_context_precision_with_reference": 0.9999999999
+ },
+ "8dc15a094f38ef8a42316e3b57786228a8163fe1e87461154982e298b7db127b": {},
+ "a08b0bd842402c203c7d3976317247df9fa27fdd7fcba80f6098b8ea49fd7722": {}
+}

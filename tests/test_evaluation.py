@@ -50,7 +50,7 @@ def test_every_evidence_sentence_fits_inside_one_chunk():
 @pytest.fixture
 def service_factory():
     def make(response: str) -> RagService:
-        settings = Settings(top_k=3)
+        settings = Settings(top_k=3, retrieval_mode="hybrid")
         return RagService(
             DeterministicFakeEmbedding(size=32), FakeListChatModel(responses=[response]), settings
         )
@@ -89,7 +89,7 @@ def test_retrieval_only_mode_makes_no_llm_metrics(service_factory):
 def test_report_is_rendered(service_factory):
     results = run(service_factory("NOT_FOUND"), retrieval_only=False)
     meta = {
-        **dataclasses.asdict(Settings(top_k=3)),
+        **dataclasses.asdict(Settings(top_k=3, retrieval_mode="hybrid")),
         "date": "2026-01-01 00:00",
         "llm_model": "fake",
     }

@@ -21,7 +21,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from app.config import Settings, get_settings
-from app.rag import RagService, build_service, page_of
+from app.rag import RagService, build_reranker, build_service, page_of
 
 HERE = Path(__file__).parent
 HANDBOOK = HERE / "handbook.pdf"
@@ -174,7 +174,12 @@ def build_eval_service(settings: Settings, retrieval_only: bool) -> RagService:
     from langchain_huggingface import HuggingFaceEmbeddings
 
     embeddings = HuggingFaceEmbeddings(model_name=settings.embedding_model)
-    return RagService(embeddings, FakeListChatModel(responses=["unused"]), settings)
+    return RagService(
+        embeddings,
+        FakeListChatModel(responses=["unused"]),
+        settings,
+        reranker=build_reranker(settings),
+    )
 
 
 def main(argv: list[str] | None = None) -> int:

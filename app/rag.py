@@ -1,4 +1,8 @@
-"""RAG service: one FAISS index per uploaded document.
+"""RAG service: one index per uploaded document, three retrieval strategies.
+
+dense          : FAISS similarity search only.
+hybrid         : FAISS + BM25, merged with Reciprocal Rank Fusion (RRF).
+hybrid_rerank  : hybrid candidates, re-scored by a cross-encoder, best `top_k` kept.
 
 Answers come with the sources the model says it used. When the document does not contain the
 answer, the model says so in the language of the question and no sources are returned.
@@ -8,8 +12,10 @@ from __future__ import annotations
 
 import re
 import threading
+import unicodedata
 import uuid
 from collections import OrderedDict
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from langchain_community.vectorstores import FAISS
@@ -18,11 +24,15 @@ from langchain_core.output_parsers import StrOutputParser
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from pypdf import PdfReader
+from rank_bm25 import BM25Okapi
 
-from app.config import Settings
+from app.config import RETRIEVAL_MODES, Settings
 
 # Used when the model refuses without giving an explanation.
 NOT_FOUND_ANSWER = "I could not find this in the document."
+
+# A reranker takes (question, candidate chunks) and returns one relevance score per chunk.
+Reranker = Callable[[str, list[Document]], list[float]]
 
 PROMPT = """You answer questions about a single PDF document.
 Use ONLY the numbered passages below. Do not use outside knowledge.
@@ -32,7 +42,9 @@ If the passages do not contain the answer, write the single word NOT_FOUND on th
 one short sentence, in the language of the question, saying that the document does not contain
 this information. Add nothing else.
 
-Otherwise, answer the question. Then, on a new final line, write USED: followed by the numbers of
+Otherwise, answer the question in one complete sentence that restates what was asked
+(for example: 'The headquarters are in Lyon.'), not a bare value. Then, on a new final
+line, write USED: followed by the numbers of
 the passages you actually relied on, separated by commas (for example: USED: 1,3).
 
 Passages:
@@ -80,7 +92,9 @@ class ParsedOutput:
 @dataclass
 class _Indexed:
     info: DocumentInfo
-    store: FAISS
+    store: FAISS  # dense index
+    chunks: list[Document]  # same chunks, in the order BM25 knows them
+    bm25: BM25Okapi  # lexical index
 
 
 _NOT_FOUND_RE = re.compile(r"^\W*NOT_FOUND\b[\s:.\-–—*]*", re.IGNORECASE)
@@ -106,18 +120,51 @@ def parse_model_output(raw: str, n_passages: int) -> ParsedOutput:
     return ParsedOutput(found=True, text=text, used=used)
 
 
-class RagService:
-    """Holds the indexes in memory. `embeddings` and `llm` are injected, so tests can fake them."""
+# ---------- lexical search + fusion helpers ----------
+def tokenize(text: str) -> list[str]:
+    """Lowercase, remove accents, split into words: "Télétravail 3J" -> ["teletravail", "3j"]."""
+    folded = unicodedata.normalize("NFKD", text.lower())
+    folded = "".join(c for c in folded if not unicodedata.combining(c))
+    return re.findall(r"\w+", folded)
 
-    def __init__(self, embeddings, llm, settings: Settings):
+
+def _key(doc: Document) -> tuple:
+    """Identity of a chunk, so the same chunk found by two searches is merged."""
+    return (doc.metadata.get("page"), doc.page_content)
+
+
+def rrf_fuse(rankings: list[list[Document]], k: int = 60) -> list[Document]:
+    """Reciprocal Rank Fusion: each list gives 1/(k+rank) to its chunks; sum, then sort."""
+    scores: dict[tuple, float] = {}
+    docs: dict[tuple, Document] = {}
+    for ranking in rankings:
+        for rank, doc in enumerate(ranking, start=1):
+            key = _key(doc)
+            docs.setdefault(key, doc)
+            scores[key] = scores.get(key, 0.0) + 1.0 / (k + rank)
+    return [docs[key] for key in sorted(scores, key=scores.__getitem__, reverse=True)]
+
+
+class RagService:
+    """Holds the indexes in memory. `embeddings`, `llm` and `reranker` are injected (testable)."""
+
+    def __init__(self, embeddings, llm, settings: Settings, reranker: Reranker | None = None):
         self._embeddings = embeddings
         self._settings = settings
+        self._reranker = reranker
+        self._check_mode(settings.retrieval_mode)
         self._splitter = RecursiveCharacterTextSplitter(
             chunk_size=settings.chunk_size, chunk_overlap=settings.chunk_overlap
         )
         self._chain = ChatPromptTemplate.from_template(PROMPT) | llm | StrOutputParser()
         self._docs: OrderedDict[str, _Indexed] = OrderedDict()
         self._lock = threading.Lock()
+
+    def _check_mode(self, mode: str) -> None:
+        if mode not in RETRIEVAL_MODES:
+            raise ValueError(f"Unknown retrieval mode {mode!r}. Choose from {RETRIEVAL_MODES}.")
+        if mode == "hybrid_rerank" and self._reranker is None:
+            raise ValueError("Mode 'hybrid_rerank' needs a reranker (see build_reranker).")
 
     def ingest(self, pdf_path: str, filename: str) -> DocumentInfo:
         try:
@@ -134,26 +181,51 @@ class RagService:
             raise InvalidDocument("This PDF has no extractable text (scanned document?).")
 
         store = FAISS.from_documents(chunks, self._embeddings)
+        bm25 = BM25Okapi([tokenize(c.page_content) for c in chunks])
         info = DocumentInfo(
             id=uuid.uuid4().hex, filename=filename, pages=len(pages), chunks=len(chunks)
         )
         with self._lock:
-            self._docs[info.id] = _Indexed(info, store)
+            self._docs[info.id] = _Indexed(info, store, chunks, bm25)
             while len(self._docs) > self._settings.max_documents:
                 self._docs.popitem(last=False)  # evict the oldest document
         return info
 
-    def retrieve(self, doc_id: str, question: str) -> list[Document]:
-        """The `top_k` chunks of this document closest to the question (no LLM call)."""
+    def _bm25_search(self, item: _Indexed, question: str, n: int) -> list[Document]:
+        """The `n` best BM25 chunks (shared rare words); zero-score chunks are dropped."""
+        scores = item.bm25.get_scores(tokenize(question))
+        order = sorted(range(len(scores)), key=scores.__getitem__, reverse=True)[:n]
+        return [item.chunks[i] for i in order if scores[i] > 0]
+
+    def retrieve(
+        self, doc_id: str, question: str, *, mode: str | None = None, k: int | None = None
+    ) -> list[Document]:
+        """The best `k` chunks for the question (no LLM call); `mode` / `k` override settings."""
+        mode = mode or self._settings.retrieval_mode
+        self._check_mode(mode)
+        k = k or self._settings.top_k
         with self._lock:
             item = self._docs.get(doc_id)
             if item is None:
                 raise DocumentNotFound(doc_id)
             self._docs.move_to_end(doc_id)
-        return item.store.similarity_search(question, k=self._settings.top_k)
 
-    def ask(self, doc_id: str, question: str) -> Answer:
-        hits = self.retrieve(doc_id, question)
+        if mode == "dense":
+            return item.store.similarity_search(question, k=k)
+
+        pool = max(self._settings.candidate_k, k)
+        dense = item.store.similarity_search(question, k=pool)
+        sparse = self._bm25_search(item, question, pool)
+        fused = rrf_fuse([dense, sparse], self._settings.rrf_k)[:pool]
+        if mode == "hybrid":
+            return fused[:k]
+
+        scores = self._reranker(question, fused)  # type: ignore[misc]
+        ranked = sorted(range(len(fused)), key=lambda i: (-scores[i], i))
+        return [fused[i] for i in ranked[:k]]
+
+    def ask(self, doc_id: str, question: str, *, mode: str | None = None) -> Answer:
+        hits = self.retrieve(doc_id, question, mode=mode)
         context = "\n\n".join(
             f"[{i}] (page {page_of(d)}) {d.page_content}" for i, d in enumerate(hits, start=1)
         )
@@ -184,6 +256,21 @@ def page_of(doc: Document) -> int:
     return int(doc.metadata.get("page", 0)) + 1
 
 
+def build_reranker(settings: Settings) -> Reranker | None:
+    """Load the cross-encoder, only if the mode needs it (it is a heavy model)."""
+    if settings.retrieval_mode != "hybrid_rerank":
+        return None
+    from sentence_transformers import CrossEncoder
+
+    model = CrossEncoder(settings.reranker_model)
+
+    def rerank(question: str, docs: list[Document]) -> list[float]:
+        scores = model.predict([(question, d.page_content) for d in docs])
+        return [float(s) for s in scores]
+
+    return rerank
+
+
 def build_service(settings: Settings) -> RagService:
     """Create the real service. Heavy imports are done here, not at module import time."""
     if not settings.groq_api_key:
@@ -193,4 +280,4 @@ def build_service(settings: Settings) -> RagService:
 
     llm = ChatGroq(api_key=settings.groq_api_key, model=settings.llm_model, temperature=0)
     embeddings = HuggingFaceEmbeddings(model_name=settings.embedding_model)
-    return RagService(embeddings, llm, settings)
+    return RagService(embeddings, llm, settings, reranker=build_reranker(settings))
