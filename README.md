@@ -1,14 +1,14 @@
 # RAG Document QA
 
-A small REST API to ask questions about PDF documents. You upload a PDF, get a document id, and
-ask questions about that document. Every answer comes with the pages it was based on, and when the
-document does not contain the answer the API says so instead of guessing.
+A small REST API, with a one-page demo UI, to ask questions about PDF documents. You upload a PDF,
+get a document id, and ask questions about that document. Every answer comes with the pages it was
+based on, and when the document does not contain the answer the API says so instead of guessing.
 
-Built with FastAPI, LangChain, FAISS, `sentence-transformers` embeddings and an open-weight LLM
-(`openai/gpt-oss-120b` by default, through the Groq API).
+Built with FastAPI, LangChain, FAISS, BM25, `sentence-transformers` (embeddings and a cross-encoder
+reranker) and an open-weight LLM (`openai/gpt-oss-120b` by default, through the Groq API).
 
 > **Status: a tested and evaluated prototype.** The API is isolated per document, validates
-> uploads, has automated tests, CI, and a small evaluation harness. It is **not** a hardened
+> uploads, has automated tests, CI, and an evaluation harness. It is **not** a hardened
 > production service: see [Limitations](#limitations).
 
 ## How it works
@@ -16,22 +16,34 @@ Built with FastAPI, LangChain, FAISS, `sentence-transformers` embeddings and an 
 ```text
 POST /documents  (PDF)
    -> check it is a PDF and under the size limit
-   -> extract text per page (pypdf)
+   -> extract text per page (pypdfium2, cleaned)
    -> split into chunks (500 characters, 50 overlap)
-   -> embed with paraphrase-multilingual-MiniLM-L12-v2 -> one FAISS index per document
+   -> index each document twice: dense (multilingual embeddings -> FAISS) and lexical (BM25)
 
-POST /documents/{id}/ask  {"question": "..."}
-   -> retrieve the 3 closest chunks of that document
+POST /documents/{id}/ask  {"question": "..."}      optional: ?mode=dense|hybrid|hybrid_rerank
+   -> retrieve the best 3 chunks of that document (see retrieval modes)
    -> prompt the LLM with the numbered chunks; it must answer only from them,
-      in the language of the question
+      in one sentence, in the language of the question
    -> the model reports which chunks it used (or NOT_FOUND)
-   -> return the answer, a `found` flag, and only the pages/excerpts the model used
+   -> return the answer, a `found` flag, the retrieval mode, the latency and the sources used
 ```
 
 If the answer is not in the retrieved text, the model is instructed to answer `NOT_FOUND`; the API
-then returns `"found": false` with a short explanation in the question's language and no sources.
-These are prompt instructions, not guarantees: see the [evaluation](#evaluation) for measured
-behaviour.
+then returns `"found": false` with a short explanation and no sources. These are prompt
+instructions, not guarantees: see the [evaluation](#evaluation) for measured behaviour.
+
+### Retrieval modes
+
+| Mode | How it works |
+|---|---|
+| `dense` | similarity search on multilingual embeddings (FAISS) |
+| `hybrid` | dense + BM25 (exact words), both top 20, merged with Reciprocal Rank Fusion |
+| `hybrid_rerank` (default) | the 20 hybrid candidates are re-scored by a cross-encoder (`mmarco-mMiniLMv2-L12-H384-v1`), the best 3 are kept |
+
+## Demo UI
+
+Open http://127.0.0.1:8000 : drop a PDF, ask a question, or use **Comparer les modes** to see the
+three retrieval strategies side by side (answer, latency, cited passages).
 
 ## Quick start
 
@@ -44,8 +56,8 @@ cp .env.example .env                                  # then put your GROQ_API_K
 uvicorn app.main:app --reload
 ```
 
-The first request that needs the models downloads the embedding model, so it is slow once.
-Interactive docs: http://127.0.0.1:8000/docs
+The first request that needs the models downloads the embedding model and the reranker (about
+0.5 GB in total), so it is slow once. Interactive API docs: http://127.0.0.1:8000/docs
 
 With Docker:
 
@@ -62,21 +74,20 @@ curl -X POST http://127.0.0.1:8000/documents -F "file=@report.pdf"
 # {"id":"3f2a...","filename":"report.pdf","pages":12,"chunks":58}
 
 # 2. Ask a question about that document
-curl -X POST http://127.0.0.1:8000/documents/3f2a.../ask \
+curl -X POST "http://127.0.0.1:8000/documents/3f2a.../ask?mode=hybrid_rerank" \
   -H "Content-Type: application/json" \
   -d '{"question": "What are the main conclusions?"}'
-# {"answer":"...","found":true,"sources":[{"page":4,"excerpt":"..."}]}
-
-# A question the document cannot answer
-# {"answer":"The document does not contain this information.","found":false,"sources":[]}
+# {"answer":"...","found":true,"sources":[{"page":4,"excerpt":"..."}],
+#  "mode":"hybrid_rerank","latency_ms":1830}
 ```
 
 | Endpoint | Purpose | Errors |
 |---|---|---|
+| `GET /` | demo page | |
 | `GET /health` | liveness check | |
 | `POST /documents` | upload and index a PDF | 400 not a PDF, 413 too large, 422 unreadable or no text |
 | `GET /documents` | list indexed documents | |
-| `POST /documents/{id}/ask` | ask a question | 404 unknown id, 422 empty question, 429 provider rate limit, 502 provider error, 503 provider unreachable |
+| `POST /documents/{id}/ask` | ask a question (`?mode=` overrides the retrieval mode) | 404 unknown id, 422 empty question or unavailable mode, 429 provider rate limit, 502 provider error, 503 provider unreachable |
 | `DELETE /documents/{id}` | remove a document | 404 unknown id |
 
 Provider errors are reported with a short, safe message; the full exception goes to the server log.
@@ -90,10 +101,13 @@ Environment variables (or `.env`, see `.env.example`):
 | `GROQ_API_KEY` | none (required) | Groq API key |
 | `API_KEY` | unset | if set, clients must send `X-API-Key` (except on `/health`) |
 | `ALLOWED_ORIGINS` | empty | comma-separated CORS origins; empty means CORS disabled |
-| `MAX_UPLOAD_MB` | 20 | upload size limit |
-| `MAX_DOCUMENTS` | 20 | documents kept in memory; the oldest is evicted beyond this |
+| `MAX_UPLOAD_MB`, `MAX_DOCUMENTS` | 20, 20 | upload size limit; documents kept in memory (oldest evicted) |
 | `LLM_MODEL`, `EMBEDDING_MODEL` | `openai/gpt-oss-120b`, `paraphrase-multilingual-MiniLM-L12-v2` | models used |
-| `CHUNK_SIZE`, `CHUNK_OVERLAP`, `TOP_K` | 500, 50, 3 | retrieval settings |
+| `CHUNK_SIZE`, `CHUNK_OVERLAP`, `TOP_K` | 500, 50, 3 | chunking and retrieval settings |
+| `RETRIEVAL_MODE` | `hybrid_rerank` | `dense`, `hybrid` or `hybrid_rerank` |
+| `CANDIDATE_K`, `RRF_K` | 20, 60 | candidates per search before fusion/reranking; RRF constant |
+| `RERANKER_MODEL` | `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1` | multilingual cross-encoder |
+| `TMP_DIR` | system temp | where uploads are written temporarily |
 
 ## Tests and CI
 
@@ -102,120 +116,47 @@ pip install -r requirements-dev.txt
 ruff check . && ruff format --check . && pytest
 ```
 
-The tests use a fake LLM and fake embeddings, so they run in seconds with no API key and no model
-download. They cover document isolation, upload validation (type, size, corrupt files, hostile
-file names), temp-file cleanup, error codes (including provider failures), parsing of the model
-output, the eviction limit, the API key, and the evaluation dataset itself. They do not test the
-quality of real answers: that is the job of the evaluation below. GitHub Actions runs the same
-checks on every push.
+The 55 tests use a fake LLM, fake embeddings and a fake reranker, so they run in seconds with no API
+key and no model download. They cover document isolation, upload validation (type, size, corrupt
+files, hostile file names), temp-file cleanup, error codes (including provider failures), parsing
+of the model output, the three retrieval modes (BM25, RRF fusion, reranking order), the demo page,
+the eviction limit, the API key, and the evaluation dataset itself. They do not test the quality of
+real answers: that is the job of the evaluation below. GitHub Actions runs the same checks on every
+push.
 
 ## Evaluation
 
-`evaluation/` contains a fictional 8-page employee handbook (`handbook.pdf`, generated by
-`make_handbook.py`, so it is free of any copyright) and 21 questions in French and English:
-17 whose answer is in the document and 4 whose answer is not. `questions.json` lists the expected
-page and the expected facts for each.
+All numbers below are small-sample and indicative. `evaluation/` contains:
+
+- `handbook.pdf`: a fictional 8-page employee handbook (generated by `make_handbook.py`, so free of
+  any copyright) and `questions.json` (25 answerable and 4 unanswerable questions, French and
+  English, with the expected facts and a reference answer).
+- `prince_questions.json`: 15 answerable and 3 unanswerable questions about a real book (Machiavelli,
+  *Le Prince*, 119 pages, French). The PDF is **not distributed** (edition and rights), and the
+  page numbers refer to my copy, so this set is not reproducible with another edition.
 
 ```bash
-python -m evaluation.run                    # needs GROQ_API_KEY and downloads the embedding model
-python -m evaluation.run --retrieval-only   # no LLM call: only checks the right pages are found
+python -m evaluation.compare                       # rank of the right chunk per mode, no LLM, no API key
+python -m evaluation.compare --pdf samples_local/le-prince.pdf --questions evaluation/prince_questions.json
+python -m evaluation.run                           # end-to-end answers (needs GROQ_API_KEY)
+python -m evaluation.ragas_eval --limit 6          # RAGAS, judged by a different model than the generator
 ```
 
-It reports six numbers: retrieval hit rate (does a retrieved chunk actually contain the sentence
-with the answer), page hit rate (looser: a retrieved chunk is on the right page), answer accuracy,
-false refusals, correct refusals, and source precision (are the cited pages the right ones). The
-page-level number is kept because it overstates retrieval: a chunk from the right page can miss the
-fact. The latest run is saved in [evaluation/RESULTS.md](evaluation/RESULTS.md), and the English-only
-default I compared against in [evaluation/RESULTS-minilm.md](evaluation/RESULTS-minilm.md)
-(`--embedding-model sentence-transformers/all-MiniLM-L6-v2`).
+### Retrieval on the handbook (25 questions, k=5)
 
-Read these numbers with care: the sample is small, the document is short and artificial, and
-answer accuracy is checked with regular expressions, so a correct answer worded in an unexpected
-way counts as a miss.
+| Mode | hit@1 | hit@3 | hit@5 | MRR | Latency / question |
+|---|---|---|---|---|---|
+| dense | 88% | 92% | 92% | 0.900 | ~50 ms |
+| hybrid | 88% | 92% | 96% | 0.908 | ~40 ms |
+| hybrid_rerank | **100%** | **100%** | **100%** | **1.000** | ~1 s |
 
-### Results
+hit@k: the first retrieved chunk containing the answer sentence is in the top k. MRR: mean of
+1/rank. The reranker recovers the chunks that dense search misses (for example "Combien d'employés
+compte l'entreprise ?"). On a first run (before the PDF extraction change below), the larger
+`bge-reranker-v2-m3` gave the same 100% as the default reranker at ~11 s per question instead of
+~0.9 s, so the lighter model is the default.
 
-Measured on the 21 questions (17 answerable) with `openai/gpt-oss-120b`, chunks of 500/50, top 3:
-
-| | all-MiniLM-L6-v2 | paraphrase-multilingual-MiniLM-L12-v2 (default) |
-|---|---|---|
-| Retrieval hit rate (chunk contains the evidence) | 71% | 88% |
-| Page hit rate (looser) | 71% | 94% |
-| Answer accuracy | 71% | 88% |
-| False refusals | 29% | 12% |
-| Correct refusals | 100% | 100% |
-| Source precision | 100% | 100% |
-
-- The multilingual model is the default: it answers 15 of 17 questions against 12, and the whole
-  gain is on the French questions (6/7 against 3/7). English is 9/10 for both.
-- With the multilingual model, every wrong answer comes from retrieval, not from the LLM: when the
-  right chunk is retrieved the answer is right. In the two misses the model refused rather than
-  invent an answer, and no wrong source was cited.
-- Retrieving 5 chunks instead of 3 gave identical results, so the default stays at 3.
-- 17 answerable questions on one short fictional document: indicative only.
-
-## Limitations
-
-- **Indexes live in memory.** Restarting the server loses them. Persisting FAISS to disk is next.
-- **Text PDFs only.** Scanned documents without a text layer are rejected (no OCR).
-- **Small evaluation.** One short fictional document; no evaluation on long, real-world PDFs yet.
-- **Basic protection only.** One optional shared API key, no per-user accounts, no rate limiting.
-- **Single process.** The in-memory store is not shared between workers or machines.
-- `langchain-community` (used for the FAISS wrapper) is being sunset upstream; the vector store
-  will need to move to a maintained integration.
-
-## Roadmap
-
-1. Try retrieval-oriented multilingual embeddings and a re-ranking step (some facts are still
-   missed at top 3).
-2. Persist indexes to disk and reload them at startup.
-3. Streaming answers and conversation history.
-
-## Author
-
-Didier Nathan Megnengue Akono, AI Engineer.
-[LinkedIn](https://linkedin.com/in/NathanMegnengue) · [GitHub](https://github.com/NathanMegnengue)
-
-## Results (handbook, 25 answerable + 4 unanswerable questions)
-
-**Retrieval: is the right chunk found, and at which rank?** (`python -m evaluation.compare`)
-
-| Mode | hit@1 (k=5) | hit@1 (k=1) | MRR (k=5) | Latency / question |
-|---|---|---|---|---|
-| dense | 88% | 88% | 0.900 | ~50 ms |
-| hybrid | 88% | 88% | 0.900 | ~40 ms |
-| hybrid_rerank (`mmarco-mMiniLMv2`) | **100%** | **100%** | **1.000** | ~0.9 s |
-| hybrid_rerank (`bge-reranker-v2-m3`) | 100% | 100% | 1.000 | ~11 s |
-
-The reranker recovers the chunks that dense search misses (e.g. "Combien d'employés...",
-"How long do employees have to submit an expense report?"). The lighter reranker gives the same
-score as the larger one at ~13x lower latency, so it is the default.
-
-**End-to-end answers** (`python -m evaluation.run`, regex-checked facts)
-
-| Mode | Answer accuracy | False refusals | Correct refusals |
-|---|---|---|---|
-| dense | 92% | 8% | 100% |
-| hybrid | 92% | 8% | 100% |
-| hybrid_rerank | 100% | 0% | 100% |
-
-**RAGAS, dense mode** (judge `qwen/qwen3.8-27b`, generator `openai/gpt-oss-120b`):
-context recall 0.96, context precision 0.90, faithfulness 1.00, answer relevancy 0.83
-(2 of 100 judge calls timed out and are excluded from the means).
-
-### Limits
-
-- Small test set (one fictional 8-page document): read these numbers as indicative, not as a
-  benchmark. Hybrid search brought no measurable gain here; the questions are often in French
-  while the document is in English, which leaves BM25 few shared words to exploit.
-- RAGAS was not run on `hybrid` and `hybrid_rerank`: the judge's free daily token quota ran out.
-  `evaluation/ragas_retrieval.py` is resumable (cached) and can finish the job later.
-- The answer-relevancy metric penalises one-word answers, so the prompt asks for a full sentence.
-
-### Second evaluation: a real book (Machiavelli, *Le Prince*, 119 pages, French)
-
-15 answerable questions with verified evidence (`evaluation/prince_questions.json`),
-retrieval only, k=5 (`python -m evaluation.compare --pdf samples_local/le-prince.pdf --questions evaluation/prince_questions.json`).
+### Retrieval on a real book (*Le Prince*, 15 questions, k=5)
 
 | Mode | hit@1 | hit@3 | hit@5 | MRR |
 |---|---|---|---|---|
@@ -223,10 +164,72 @@ retrieval only, k=5 (`python -m evaluation.compare --pdf samples_local/le-prince
 | hybrid | 60% | 67% | 73% | 0.636 |
 | hybrid_rerank | 60% | 80% | 87% | 0.694 |
 
-- Hybrid search clearly helps on this corpus (it did not on the 8-page handbook).
-- The reranker is the best at the depth the API uses (top_k=3), but is not better on every question.
-- Switching PDF extraction from pypdf (which spelled 16 pages letter by letter and split words)
-  to pypdfium2 + cleaning raised hit@5 from 47/67/73% to 67/73/87% (dense/hybrid/rerank);
-  it also shifted chunk boundaries, so the gain is not attributable to one cause alone.
-- Known failures: two questions about chapter I (means of acquisition, example of a new
-  principality) are missed by all three modes. Only 15 questions: one question = 6.7 points.
+- Hybrid search clearly helps here, while it brought nothing on the handbook.
+- The reranker is the best at the depth the API uses (top 3), but not on every question.
+- Switching PDF extraction from pypdf (which spelled 16 pages letter by letter and split words) to
+  pypdfium2 plus cleaning raised hit@5 from 47/67/73% to 67/73/87% (dense/hybrid/rerank). It also
+  shifted chunk boundaries, so the gain cannot be attributed to a single cause.
+- One question = 6.7 points: read these as trends.
+- Two questions are missed by all modes. One (the means of acquiring a principality, chapter I)
+  is a chunking failure: the 500-character split separated the paragraph's title from its answer,
+  and the title chunk is the one retrieved. The other (an example of an entirely new principality)
+  is probably an ambiguous question: many chapters discuss new principalities.
+- The table of contents of the book shows up in the top 5 for title-like questions.
+
+### End-to-end answers on the handbook (top 3, regex-checked facts)
+
+| Mode | Answer accuracy | False refusals | Correct refusals | Source precision |
+|---|---|---|---|---|
+| dense | 92% | 8% | 100% | 100% |
+| hybrid | 92% | 8% | 100% | 100% |
+| hybrid_rerank | 100% | 0% | 100% | 100% |
+
+Measured before the extraction change. A correct answer worded unexpectedly counts as a miss.
+
+### RAGAS (dense mode only)
+
+Judge `qwen/qwen3.8-27b`, generator `openai/gpt-oss-120b` (a different model family, to avoid
+self-preference): context recall 0.96, context precision 0.90, faithfulness 1.00, answer
+relevancy 0.83 (2 of 100 judge calls timed out and are excluded from the means). The metric
+penalises one-word answers, so the prompt asks for a full sentence. RAGAS was **not** completed for
+`hybrid` and `hybrid_rerank`: the judge's free daily token quota ran out.
+`evaluation/ragas_retrieval.py` caches judgments and can finish the job.
+
+### Embedding model choice (original 21-question set, dense, top 3)
+
+| | all-MiniLM-L6-v2 | paraphrase-multilingual-MiniLM-L12-v2 (default) |
+|---|---|---|
+| Retrieval hit rate (chunk contains the evidence) | 71% | 88% |
+| Answer accuracy | 71% | 88% |
+| False refusals | 29% | 12% |
+| Correct refusals | 100% | 100% |
+
+The multilingual model is the default: the whole gain is on the French questions.
+
+## Limitations
+
+- **Indexes live in memory.** Restarting the server loses them. Persisting to disk is next.
+- **Text PDFs only.** Scanned documents without a text layer are rejected (no OCR).
+- **Small evaluation.** One fictional document and one book with 15 questions; the book PDF is not
+  distributed; RAGAS is incomplete for two modes.
+- **Fixed-size chunks.** A 500-character split can separate a heading from its content.
+- **Questions spanning several chapters** are only partly answered with 3 passages.
+- **Reranker latency.** About 1 to 2 s per question on a CPU.
+- **Basic protection only.** One optional shared API key, no per-user accounts, no rate limiting.
+- **Single process.** The in-memory store is not shared between workers or machines; PDF text
+  extraction (pdfium, not thread-safe) is serialised with a lock.
+- `langchain-community` (used for the FAISS wrapper) is being sunset upstream; the vector store
+  will need to move to a maintained integration.
+
+## Roadmap
+
+1. Structure-aware chunking (keep headings with their text, split on sentences) and removal of
+   table-of-contents pages, then re-measure on the book.
+2. Persist indexes to disk and reload them at startup.
+3. Query decomposition or a larger `TOP_K` for questions spanning several chapters.
+4. Streaming answers and conversation history.
+
+## Author
+
+Didier Nathan Megnengue Akono, AI Engineer.
+[LinkedIn](https://linkedin.com/in/NathanMegnengue) · [GitHub](https://github.com/NathanMegnengue)

@@ -49,7 +49,10 @@ def make_pdf(pages: list[str]) -> bytes:
 
 @pytest.fixture
 def settings(tmp_path) -> Settings:
-    return Settings(tmp_dir=str(tmp_path), max_upload_mb=1, max_documents=2,
+    return Settings(
+        tmp_dir=str(tmp_path),
+        max_upload_mb=1,
+        max_documents=2,
         retrieval_mode="hybrid",
     )
 
